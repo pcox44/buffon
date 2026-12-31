@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>π Football Bombs – Buffon's Needle Simulator</title>
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+:root { --ink:#f8fafc; --soft:#d6e2ea; --gold:#facc15; --panel:#0e2230; --line:#2f4a5a; --hit:#facc15; --miss:#a9c7d8; }
+* { box-sizing:border-box; }
+html { background:#0c2320; }
+body {
+  margin:0; padding:18px; color:var(--ink); min-height:100vh;
+  font-family:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background:linear-gradient(135deg,#07111f,#123524) fixed;
+}
+.page { max-width:1400px; margin:0 auto; }
+header { display:flex; flex-wrap:wrap; gap:10px 28px; align-items:flex-end; justify-content:space-between; margin-bottom:16px; }
+h1 { margin:0; font-size:clamp(2.1rem,4.6vw,3.8rem); line-height:.95; letter-spacing:-.05em; font-weight:900; }
+header p { margin:8px 0 0; color:var(--soft); font-size:1.08rem; line-height:1.45; max-width:44em; }
+.big { text-align:right; }
+.big b { display:block; font-size:clamp(2.4rem,5vw,4rem); line-height:1; color:var(--gold); font-variant-numeric:tabular-nums; }
+.big span { color:var(--soft); font-weight:700; }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:16px; align-items:start; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:14px; }
+canvas { display:block; width:100%; border-radius:12px; }
+#field { height:clamp(280px,50vh,500px); }
+#graph, #area { height:270px; background:#081823; }
+.key { display:flex; flex-wrap:wrap; gap:6px 20px; margin:12px 2px 0; color:var(--soft); font-weight:650; }
+.key i { display:inline-block; width:26px; height:12px; border-radius:50%; margin-right:7px; vertical-align:-1px; }
+#quip { margin:10px 2px 0; font-weight:800; font-size:1.08rem; min-height:1.5em; }
+h2 { margin:0 0 6px; font-size:1.15rem; letter-spacing:-.01em; }
+.buttons { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+button {
+  font:inherit; font-weight:850; color:#fff; background:#1d4ed8; border:0; border-radius:12px; padding:12px 8px; cursor:pointer;
+  box-shadow:0 4px 0 rgba(0,0,0,.35);
+}
+button:hover { filter:brightness(1.12); }
+button:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.35); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.wide { grid-column:1/-1; }
+#auto { background:#7e22ce; } #auto[aria-pressed=true] { background:#15803d; } #reset { background:#b91c1c; }
+.slide { margin-top:16px; }
+.slide label { display:flex; justify-content:space-between; font-weight:750; margin-bottom:6px; }
+.slide input { width:100%; accent-color:var(--gold); }
+.slide small { color:var(--soft); display:block; margin-top:3px; line-height:1.4; }
+dl { margin:16px 0 0; border-top:1px solid var(--line); }
+dl div { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+dt { color:var(--soft); } dd { margin:0; font-weight:850; font-variant-numeric:tabular-nums; text-align:right; }
+.formula { margin:12px 0 0; font-weight:750; line-height:1.5; font-variant-numeric:tabular-nums; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+.two p { margin:0 0 10px; color:var(--soft); line-height:1.45; }
+.last { margin-top:16px; }
+details { margin-top:16px; }
+summary { cursor:pointer; font-weight:850; font-size:1.1rem; }
+details p { line-height:1.6; color:#e8f0f5; max-width:62em; }
+ol { line-height:1.6; color:#e8f0f5; max-width:60em; padding-left:1.4em; } li { margin-bottom:.45em; }
+mjx-container[display=true] { overflow-x:auto; overflow-y:hidden; }
+@media (max-width:950px) { .layout, .two { grid-template-columns:1fr; } .big { text-align:left; } }
+@media (max-width:560px) { body { padding:10px; } #field { height:300px; } }
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <div>
+    <h1>π Football Bombs</h1>
+    <p>Throw footballs at random onto a field with evenly spaced yard lines. Count how many cross a line, and π shows up. This is Buffon's Needle, but make it football.</p>
+  </div>
+  <div class="big"><b id="pi">?</b><span>your estimate of π</span></div>
+</header>
+
+<div class="layout">
+  <main>
+   <div class="panel">
+    <canvas id="field" role="img" aria-label="Football field with randomly thrown footballs. The counts are listed beside it."></canvas>
+    <div class="key">
+      <span><i style="background:#92561f;box-shadow:0 0 0 2px var(--hit)"></i>Crosses a yard line</span>
+      <span><i style="background:#48606e;box-shadow:0 0 0 2px var(--miss)"></i>Misses</span>
+      <span>Only the white seam, tip to tip, counts as touching a line.</span>
+    </div>
+    <p id="quip" role="status">Ready for some mathematically questionable quarterbacking.</p>
+   </div>
+<div class="two">
+  <section class="panel">
+    <h2>Does it settle down to π?</h2>
+    <p>Your estimate after each throw. About 95% of estimates land inside the shaded band.</p>
+    <canvas id="graph" role="img" aria-label="Graph of the estimate of pi against the number of throws"></canvas>
+  </section>
+  <section class="panel">
+    <h2>Where does π come from?</h2>
+    <p>Each throw is one dot: its angle and its distance to the nearest line. It crosses when the dot is under the sine curve.</p>
+    <canvas id="area" role="img" aria-label="Plot of angle and distance for each throw with the curve d equals L over 2 times sine theta"></canvas>
+  </section>
+</div>
+  </main>
+
+  <aside class="panel">
+    <div class="buttons">
+      <button data-n="1">Throw 1</button><button data-n="10">Throw 10</button>
+      <button data-n="100">Throw 100</button><button data-n="1000">Throw 1,000</button>
+      <button data-n="100000" class="wide">Throw 100,000</button>
+      <button id="auto" aria-pressed="false">Auto: off</button><button id="reset">Reset</button>
+    </div>
+    <dl>
+      <div><dt>Throws, N</dt><dd id="n">0</dd></div>
+      <div><dt>Crossings, H</dt><dd id="h">0</dd></div>
+      <div><dt>Fraction that crossed</dt><dd id="rate">?</dd></div>
+      <div><dt>Fraction expected</dt><dd id="exp">?</dd></div>
+      <div><dt>Distance from π</dt><dd id="diff">?</dd></div>
+      <div><dt>Typical distance at this N</dt><dd id="se">?</dd></div>
+    </dl>
+    <p class="formula" id="formula"></p>
+    <div class="slide">
+      <label for="len"><span>Football length, L</span><output id="lenOut">0.65 D</output></label>
+      <input id="len" type="range" min="0.1" max="1" step="0.01" value="0.65">
+      <small>D is the space between yard lines. Changing L starts over, because the crossing probability changes.</small>
+    </div>
+    <div class="slide">
+      <label for="shown"><span>Footballs shown</span><output id="shownOut">120</output></label>
+      <input id="shown" type="range" min="20" max="600" step="20" value="120">
+      <small>Every throw still counts, even if it is no longer drawn.</small>
+    </div>
+  </aside>
+</div>
+
+<section class="panel last">
+<details style="margin-top:0" open>
+  <summary>The calculus behind it</summary>
+  <p>Let \(d\) be the distance from the football's center to the nearest yard line, so \(0\le d\le\dfrac D2\). Let \(\theta\) be the angle between the football and the yard lines, so \(0\le\theta\le\pi\). The football crosses a line when \(d\le\dfrac L2\sin\theta\).</p>
+  <p>Every pair \((\theta,d)\) in the rectangle is equally likely, so the probability is an area under a curve divided by the area of the rectangle:</p>
+  \[P(\text{cross})=\dfrac{\displaystyle\int_0^{\pi}\dfrac L2\sin\theta\,d\theta}{\pi\cdot\dfrac D2}=\dfrac{L}{\pi D/2}=\dfrac{2L}{\pi D}\]
+  <p>The fraction that crossed, \(\dfrac HN\), is close to this probability when \(N\) is large. Set them equal and solve for π:</p>
+  \[\dfrac HN\approx\dfrac{2L}{\pi D}\quad\Longrightarrow\quad\pi\approx\dfrac{2LN}{DH}\]
+</details>
+<details>
+  <summary>Questions to try</summary>
+  <ol>
+    <li>Throw 10, write down your estimate, and reset. Do this five times. How spread out are your estimates? Now try it with 1,000.</li>
+    <li>Is 200 throws always closer to π than 100 throws? What does the graph show?</li>
+    <li>How many times more throws do you need to cut the typical distance in half?</li>
+    <li>Do short footballs or long footballs give better estimates? Why?</li>
+    <li>Where is \(\int_0^\pi\dfrac L2\sin\theta\,d\theta\) in the dot picture? What happens to it when you change \(L\)?</li>
+    <li>If \(L=\dfrac D2\), what is the probability of crossing? What is the estimate of π in that case, in terms of \(N\) and \(H\)?</li>
+  </ol>
+</details>
+</section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const BAYS = 10, LABELS = ['G','10','20','30','40','50','40','30','20','10','G'];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let N = 0, H = 0, L = 0.65, shown = 120;
+let balls = [], dots = [], flying = [], path = [], nextMark = 1, auto = false, looping = false;
+
+const say = t => { $('quip').textContent = t; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const HIT = ["That one crossed the line like it studied geometry.", "Crossing detected. The irrational number approves.", "π bomb launched. Direct hit."];
+const MISS = ["That miss still counts as data. Painful, but useful.", "Random angle. Real math. Questionable arm slot.", "No crossing. Buffon still wants it on the stat sheet."];
+const MANY = ["Buffon would have drafted this quarterback.", "The field goal is temporary. π is forever.", "Ms. Shaarbafan demands unbiased throws only.", "Big sample size energy.", "Mathematics: now with more turf."];
+
+// One throw. The center is random across the field and the angle is random, so the picture and the math are the same trial.
+// x is in units of D. theta is the angle between the football and the yard lines.
+function toss() {
+  const x = Math.random() * BAYS, theta = Math.random() * Math.PI;
+  const d = Math.abs(x - Math.round(x));
+  return { x, y: Math.random(), theta, d, hit: d <= L / 2 * Math.sin(theta) };
+}
+function count(b) {
+  N++; if (b.hit) H++;
+  balls.push(b); dots.push(b);
+  if (balls.length > shown * 2) balls = balls.slice(-shown);
+  if (dots.length > 3000) dots = dots.slice(-1500);
+  if (N >= nextMark) { if (H) path.push([N, 2 * L * N / H]); nextMark = Math.max(N + 1, Math.ceil(N * 1.012)); }
+}
+function run(n) {
+  if (n <= 10 && !calm && !auto) {
+    const t = performance.now();
+    for (let i = 0; i < n; i++) flying.push({ ...toss(), start: t + i * 110, spin: 2 + Math.floor(Math.random() * 3), last: i === n - 1, n });
+    loop(); return;
+  }
+  land();
+  for (let i = 0; i < n; i++) count(toss());
+  if (!auto) say(n >= 100000 ? '100,000 footballs later, the law of large numbers is doing wind sprints.' : n === 1 ? pick(balls.at(-1).hit ? HIT : MISS) : pick(MANY));
+  update();
+}
+function land() { flying.forEach(count); flying = []; }
+function reset(msg) {
+  N = H = 0; balls = []; dots = []; flying = []; path = []; nextMark = 1; say(msg); update();
+}
+
+const dec = (v, k) => v.toFixed(k);
+function update() {
+  const p = 2 * L / Math.PI, est = H ? 2 * L * N / H : null;
+  $('pi').textContent = est ? dec(est, 4) : '?';
+  $('n').textContent = N.toLocaleString(); $('h').textContent = H.toLocaleString();
+  $('rate').textContent = N ? dec(H / N, 4) : '?'; $('exp').textContent = dec(p, 4);
+  $('diff').textContent = est ? dec(Math.abs(est - Math.PI), 4) : '?';
+  $('se').textContent = N >= 30 ? 'about ' + dec(spread(N), 4) : 'need 30 throws';
+  $('formula').innerHTML = est ? `π ≈ 2LN / (DH)<br>= 2(${dec(L, 2)})(${N.toLocaleString()}) / ${H.toLocaleString()} = ${dec(est, 4)}` : 'π ≈ 2LN / (DH)';
+  $('lenOut').textContent = dec(L, 2) + ' D'; $('shownOut').textContent = shown;
+  drawField(); drawGraph(); drawArea();
+}
+// standard deviation of the estimate after n throws
+const spread = n => { const p = 2 * L / Math.PI; return Math.PI * Math.sqrt((1 - p) / (p * n)); };
+
+// ---- drawing
+function fit(c) {
+  const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, g = c.getContext('2d');
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h];
+}
+function football(g, x, y, theta, len, hit, glow) {
+  const a = len / 2, b = len * .2;
+  g.save(); g.translate(x, y); g.rotate(Math.PI / 2 - theta);          // theta is measured from the vertical yard lines
+  if (glow) { g.shadowColor = hit ? '#facc15' : '#a9c7d8'; g.shadowBlur = 18; }
+  g.beginPath(); g.moveTo(-a, 0); g.quadraticCurveTo(0, -b * 2, a, 0); g.quadraticCurveTo(0, b * 2, -a, 0); g.closePath();
+  g.fillStyle = hit ? '#92561f' : '#48606e'; g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = hit ? '#facc15' : '#a9c7d8'; g.lineWidth = 1.6; g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-a, 0); g.lineTo(a, 0);
+  if (len > 24) for (let k = -1; k <= 1; k++) { g.moveTo(k * len * .08, -b * .42); g.lineTo(k * len * .08, b * .42); }
+  g.stroke(); g.restore();
+}
+function drawField(now = performance.now()) {
+  const [g, w, h] = fit($('field')), pad = Math.max(26, w * .04), D = (w - 2 * pad) / BAYS, top = 34, bot = h - 34;
+  const X = u => pad + u * D, room = Math.min(L * D / 2, (bot - top) / 2), Y = v => top + room + v * (bot - top - 2 * room);
+  for (let i = -1; i <= BAYS; i++) { g.fillStyle = i % 2 ? '#1a7a3c' : '#176c35'; g.fillRect(X(i) - (i < 0 ? pad : 0), 0, D + pad, h); }
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath();
+  for (let i = 0; i < BAYS * 5; i++) for (const f of [.36, .61]) { const x = X(i / 5); g.moveTo(x, h * f); g.lineTo(x, h * f + 9); }
+  g.stroke();
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 2.5; g.font = '800 15px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  LABELS.forEach((t, i) => { g.beginPath(); g.moveTo(X(i), 26); g.lineTo(X(i), h - 26); g.stroke(); g.fillText(t, X(i), 14); g.fillText(t, X(i), h - 13); });
+  const show = balls.slice(-shown), few = N <= 40;
+  show.forEach((b, i) => football(g, X(b.x), Y(b.y), b.theta, L * D, b.hit, few && i === show.length - 1));
+  if (N < 25 && !flying.length && !N) quarterback(g, pad * .5 + 14, h - 62);
+  if (flying.length) {
+    quarterback(g, pad * .5 + 14, h - 62);
+    const x0 = pad * .5 + 30, y0 = h - 100;
+    for (const b of flying) {
+      const t = Math.min(1, (now - b.start) / 650); if (t < 0) continue;
+      const x = x0 + (X(b.x) - x0) * t, y = y0 + (Y(b.y) - y0) * t - Math.sin(Math.PI * t) * h * .28;
+      football(g, x, y, b.theta + (1 - t) * Math.PI * b.spin, L * D * (.55 + .45 * t), true, false);
+    }
+  }
+}
+function quarterback(g, x, y) {
+  g.save(); g.translate(x, y); g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath();
+  g.moveTo(0, 0); g.lineTo(0, -28); g.moveTo(0, -22); g.lineTo(15, -36); g.moveTo(0, -22); g.lineTo(-10, -10); g.moveTo(0, 0); g.lineTo(-9, 20); g.moveTo(0, 0); g.lineTo(10, 20); g.stroke();
+  g.fillStyle = '#facc15'; g.beginPath(); g.arc(0, -39, 10, 0, 7); g.fill();
+  g.fillStyle = '#111827'; g.font = '900 14px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('π', 0, -39); g.restore();
+}
+function axes(g, w, h) { g.clearRect(0, 0, w, h); g.font = '650 13px system-ui, sans-serif'; g.fillStyle = '#d6e2ea'; g.strokeStyle = '#2f4a5a'; g.lineWidth = 1; }
+function drawGraph() {
+  const [g, w, h] = fit($('graph')); axes(g, w, h);
+  const l = 44, r = w - 16, t = 14, b = h - 40, lo = 2.4, hi = 3.9, top = Math.max(3, Math.ceil(Math.log10(Math.max(N, 2)) - 1e-9));
+  const X = n => l + (r - l) * Math.log10(n) / top, Y = v => b - (b - t) * (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = 2.5; v < 3.8; v += .5) { g.beginPath(); g.moveTo(l, Y(v)); g.lineTo(r, Y(v)); g.stroke(); g.fillText(v.toFixed(1), l - 8, Y(v)); }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let k = 0; k <= top; k++) { g.beginPath(); g.moveTo(X(10 ** k), t); g.lineTo(X(10 ** k), b); g.stroke(); g.fillText((10 ** k).toLocaleString(), Math.min(X(10 ** k), r - 18), b + 6); }
+  g.fillText('number of throws', (l + r) / 2, b + 22);
+  g.fillStyle = 'rgba(96,165,250,.22)'; g.beginPath();
+  const s = []; for (let i = 0; i <= 80; i++) s.push(10 ** (1 + (top - 1) * i / 80));
+  s.forEach((n, i) => g[i ? 'lineTo' : 'moveTo'](X(n), Y(Math.PI + 2 * spread(n)))); s.reverse().forEach(n => g.lineTo(X(n), Y(Math.PI - 2 * spread(n)))); g.fill();
+  g.strokeStyle = '#f8fafc'; g.lineWidth = 1.5; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(l, Y(Math.PI)); g.lineTo(r, Y(Math.PI)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#f8fafc'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.font = '800 17px system-ui, sans-serif'; g.fillText('π', l + 5, Y(Math.PI) - 2);
+  g.strokeStyle = '#facc15'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath(); g.save(); g.rect(l, t, r - l, b - t); g.clip(); g.beginPath();
+  const line = H && path.length && path.at(-1)[0] !== N ? [...path, [N, 2 * L * N / H]] : path;
+  line.forEach(([n, v], i) => g[i ? 'lineTo' : 'moveTo'](X(n), Y(v))); g.stroke(); g.restore();
+}
+function drawArea() {
+  const [g, w, h] = fit($('area')); axes(g, w, h);
+  const l = 44, r = w - 16, t = 14, b = h - 40, X = a => l + (r - l) * a / Math.PI, Y = d => b - (b - t) * d / .5;
+  g.fillStyle = 'rgba(250,204,21,.2)'; g.beginPath(); g.moveTo(l, b);
+  for (let i = 0; i <= 100; i++) g.lineTo(X(Math.PI * i / 100), Y(L / 2 * Math.sin(Math.PI * i / 100))); g.lineTo(r, b); g.fill();
+  const size = dots.length < 200 ? 3 : 2;
+  for (const p of dots) { g.fillStyle = p.hit ? '#facc15' : '#7fa3b7'; g.beginPath(); g.arc(X(p.theta), Y(p.d), size, 0, 7); g.fill(); }
+  g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath();
+  for (let i = 0; i <= 100; i++) g[i ? 'lineTo' : 'moveTo'](X(Math.PI * i / 100), Y(L / 2 * Math.sin(Math.PI * i / 100))); g.stroke();
+  g.strokeStyle = '#d6e2ea'; g.lineWidth = 1.5; g.strokeRect(l, t, r - l, b - t);
+  g.fillStyle = '#d6e2ea'; g.textBaseline = 'top'; g.textAlign = 'center'; g.fillText('0', l, b + 6); g.fillText('π/2', X(Math.PI / 2), b + 6); g.fillText('π', r, b + 6); g.fillText('angle with the yard lines, θ', (l + r) / 2, b + 22);
+  g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('D/2', l - 7, t + 5); g.fillText('L/2', l - 7, Math.max(t + 21, Y(L / 2))); g.fillText('0', l - 7, b - 4);
+}
+
+// ---- animation
+function loop() { if (!looping) { looping = true; requestAnimationFrame(frame); } }
+function frame(now) {
+  if (flying.length) {
+    const done = flying.filter(b => now - b.start >= 650);
+    if (done.length) {
+      flying = flying.filter(b => now - b.start < 650); done.forEach(count); update();
+      const z = done.find(b => b.last); if (z) say(z.n === 1 ? pick(z.hit ? HIT : MISS) : pick(MANY));
+    } else drawField(now);
+  }
+  if (auto) { land(); const n = Math.max(1, Math.min(500, Math.ceil(N / 120))); for (let i = 0; i < n; i++) count(toss()); update(); }
+  if (flying.length || auto) requestAnimationFrame(frame); else looping = false;
+}
+function setAuto(on) {
+  auto = on; $('auto').setAttribute('aria-pressed', on); $('auto').textContent = on ? 'Auto: on' : 'Auto: off';
+  if (on) { say('Auto mode. It speeds up as the throws add up.'); loop(); }
+}
+
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => run(+b.dataset.n));
+$('auto').onclick = () => setAuto(!auto);
+$('reset').onclick = () => { setAuto(false); reset('Reset. The next football begins a brand-new π chase.'); };
+$('len').oninput = e => { L = +e.target.value; reset('New football length, so we start over.'); };
+$('shown').oninput = e => { shown = +e.target.value; update(); };
+addEventListener('resize', update);
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('button, input, summary')) return;
+  if (e.code === 'Space') { e.preventDefault(); setAuto(!auto); }
+  else if (e.key.toLowerCase() === 'r') $('reset').click();
+});
+update();
+</script>
+</body>
+</html>
