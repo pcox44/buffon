@@ -71,14 +71,14 @@ h2 { font-size:1.5rem; font-weight:850; font-stretch:110%; letter-spacing:-.02em
 <div class="pair"><div class="card"><h2>Does it settle down to π?</h2><p>Your estimate after each throw. About 95% of estimates land inside the shaded band.</p><canvas class="graph" id="graph" role="img" aria-label="Graph of the estimate of pi against the number of throws"></canvas></div>
 <div class="card"><h2>Where does π come from?</h2><p>Each throw is one dot: its angle and its distance to the nearest line. It crosses when the dot is under the sine curve.</p><canvas class="graph" id="area" role="img" aria-label="Plot of angle and distance for each throw with the curve d equals L over 2 times sine theta"></canvas></div></div>
 </main></div>
-<section class="ideas"><div><h2>The calculus behind it</h2>
+<section class="ideas"><div><h2>The Calculus Behind It</h2>
 <p>Let \(d\) be the distance from the football's center to the nearest yard line, so \(0\le d\le\dfrac D2\). Let \(\theta\) be the angle between the football and the yard lines, so \(0\le\theta\le\pi\). The football crosses a line when \(d\le\dfrac L2\sin\theta\).</p>
   <p>Every pair \((\theta,d)\) in the rectangle is equally likely, so the probability is an area under a curve divided by the area of the rectangle:</p>
   \[P(\text{cross})=\dfrac{\displaystyle\int_0^{\pi}\dfrac L2\sin\theta\,d\theta}{\pi\cdot\dfrac D2}=\dfrac{L}{\pi D/2}=\dfrac{2L}{\pi D}\]
   <p>The fraction that crossed, \(\dfrac HN\), is close to this probability when \(N\) is large. Set them equal and solve for π:</p>
   \[\dfrac HN\approx\dfrac{2L}{\pi D}\quad\Longrightarrow\quad\pi\approx\dfrac{2LN}{DH}\]
 </div>
-<div><h2>Try this</h2><ol>
+<div><h2>Try This</h2><ol>
     <li>Throw 10, write down your estimate, and reset. Do this five times. How spread out are your estimates? Now try it with 1,000.</li>
     <li>Is 200 throws always closer to π than 100 throws? What does the graph show?</li>
     <li>How many times more throws do you need to cut the typical distance in half?</li>
@@ -276,5 +276,6 @@ addEventListener('keydown', e => {
 });
 update();
 </script>
+<script src="https://pcox44.github.io/math/sims/guide.js" data-sim="buffon"></script>
 </body>
 </html>
